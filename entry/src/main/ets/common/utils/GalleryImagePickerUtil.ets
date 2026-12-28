@@ -40,18 +40,20 @@ export class GalleryImagePickerUtil {
    * 将 picker 返回的 URI 读入 ArrayBuffer，并解析宽高
    */
   private static async readUriAsCapturedImage(uri: string): Promise<CapturedImage | null> {
-    let file: fileIo.File | null = null;
     try {
-      file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
-      const stat = fileIo.statSync(file.fd);
-      if (stat.size <= 0) {
-        return null;
-      }
+      const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+      let buffer: ArrayBuffer;
+      try {
+        const stat: fileIo.Stat = await fileIo.stat(file.fd);
+        if (stat.size <= 0) {
+          return null;
+        }
 
-      const buffer = new ArrayBuffer(stat.size);
-      fileIo.readSync(file.fd, buffer);
-      fileIo.closeSync(file);
-      file = null;
+        buffer = new ArrayBuffer(stat.size);
+        await fileIo.read(file.fd, buffer);
+      } finally {
+        await fileIo.close(file);
+      }
 
       const imageSource = image.createImageSource(buffer);
       const info = await imageSource.getImageInfo();
@@ -72,13 +74,6 @@ export class GalleryImagePickerUtil {
       };
     } catch (err) {
       console.error('[GalleryImagePickerUtil] 读取相册图片失败', JSON.stringify(err));
-      if (file !== null) {
-        try {
-          fileIo.closeSync(file);
-        } catch (_closeErr) {
-          // 忽略关闭失败
-        }
-      }
       return null;
     }
   }
