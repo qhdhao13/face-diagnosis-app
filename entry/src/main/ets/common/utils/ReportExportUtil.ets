@@ -105,17 +105,20 @@ export class ReportExportUtil {
     const dir = `${context.filesDir}/reports`;
 
     try {
-      fileIo.mkdirSync(dir);
+      await fileIo.mkdir(dir);
     } catch (_err) {
       // 目录已存在
     }
 
     const path = `${dir}/${fileName}`;
     // CREATE + TRUNC + WRITE_ONLY：创建/覆盖并只写
-    const file = fileIo.openSync(path,
+    const file: fileIo.File = await fileIo.open(path,
       fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC | fileIo.OpenMode.WRITE_ONLY);
-    fileIo.writeSync(file.fd, content);
-    fileIo.closeSync(file);
+    try {
+      await fileIo.write(file.fd, content);
+    } finally {
+      await fileIo.close(file);
+    }
 
     const uri = fileUri.getUriFromPath(path);
     const shareData: systemShare.SharedData = new systemShare.SharedData({
